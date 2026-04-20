@@ -1,0 +1,693 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>天气猜猜看 - How's the weather going to be?</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Comic+Neue:wght@400;700&display=swap');
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            overflow: hidden;
+            font-family: 'Comic Neue', cursive;
+            background: #000;
+            color: #333;
+        }
+
+        canvas {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: -1;
+        }
+
+        .overlay {
+            position: relative;
+            z-index: 10;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding-top: 5vh;
+            text-align: center;
+        }
+
+        h1 {
+            font-size: 3.35rem;
+            color: #fff;
+            text-shadow: 0 4px 20px rgba(0,0,0,0.7), 0 0 40px rgba(255,255,255,0.5);
+            margin-bottom: 15px;
+            letter-spacing: 2px;
+        }
+
+        .sentence {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 18px;
+            font-size: 2.95rem;
+            color: #fff;
+            text-shadow: 0 3px 15px rgba(0,0,0,0.6);
+            margin-bottom: 25px;
+            flex-wrap: wrap;
+        }
+
+        .white-box {
+            width: 360px;
+            height: 96px;
+            background: #ffffff;
+            border: 8px solid #333;
+            border-radius: 25px;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.45),
+                        inset 0 10px 20px rgba(255,255,255,0.95),
+                        inset 0 -10px 20px rgba(180,180,180,0.7);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 3rem;
+            font-weight: 700;
+            color: #222;
+            transition: all 0.4s cubic-bezier(0.68, -0.55, 0.27, 1.55);
+            text-transform: capitalize;
+        }
+
+        .white-box.wrong { animation: shake 0.6s; background: #ffebee; }
+        .white-box.correct {
+            background: #e8f5e9;
+            color: #1b5e20;
+            box-shadow: 0 0 45px #4caf50, 0 0 80px rgba(76,175,80,0.5);
+            transform: scale(1.08);
+        }
+
+        .options {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 22px;
+            max-width: 880px;
+            width: 100%;
+            padding: 0 30px;
+            margin-bottom: 30px;
+        }
+
+        .option-btn {
+            background: #ffffff;
+            color: #222;
+            border: 7px solid #333;
+            border-radius: 22px;
+            padding: 22px 18px;
+            font-size: 1.75rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.25s cubic-bezier(0.68, -0.55, 0.27, 1.55);
+            box-shadow: 0 12px 25px rgba(0,0,0,0.35);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+            text-transform: capitalize;
+        }
+
+        .option-btn:hover {
+            transform: scale(1.12) translateY(-6px);
+            background: #fff176;
+            border-color: #f57f17;
+        }
+
+        .option-btn:active { transform: scale(0.92); }
+        .option-btn:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
+
+        .feedback {
+            position: absolute;
+            top: 41vh;
+            font-size: 2.35rem;
+            font-weight: 700;
+            padding: 14px 45px;
+            border-radius: 50px;
+            box-shadow: 0 12px 30px rgba(0,0,0,0.4);
+            opacity: 0;
+            transition: all 0.4s ease;
+            pointer-events: none;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        #next-btn {
+            margin-top: 15px;
+            background: linear-gradient(90deg, #4caf50, #66bb6a);
+            color: #fff;
+            font-size: 1.9rem;
+            font-weight: 700;
+            padding: 18px 68px;
+            border: none;
+            border-radius: 50px;
+            box-shadow: 0 12px 30px rgba(76, 175, 80, 0.6);
+            cursor: pointer;
+            display: none;
+            align-items: center;
+            gap: 15px;
+            transition: all 0.3s cubic-bezier(0.68, -0.55, 0.27, 1.55);
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+        }
+
+        #next-btn:hover {
+            transform: scale(1.08);
+            box-shadow: 0 18px 40px rgba(76, 175, 80, 0.8);
+        }
+
+        #next-btn:active { transform: scale(0.96); }
+
+        .score {
+            position: absolute;
+            top: 28px;
+            right: 35px;
+            background: rgba(255,255,255,0.95);
+            color: #222;
+            padding: 12px 28px;
+            border-radius: 50px;
+            font-size: 1.5rem;
+            font-weight: 700;
+            box-shadow: 0 6px 18px rgba(0,0,0,0.3);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-14px); }
+            50% { transform: translateX(14px); }
+            75% { transform: translateX(-8px); }
+        }
+
+        .info {
+            position: absolute;
+            bottom: 28px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 1.1rem;
+            color: rgba(255,255,255,0.85);
+            background: rgba(0,0,0,0.4);
+            padding: 10px 30px;
+            border-radius: 30px;
+            backdrop-filter: blur(8px);
+        }
+    </style>
+</head>
+<body>
+    <canvas id="canvas"></canvas>
+
+    <div class="overlay">
+        <h1>How's the weather going to be?</h1>
+        
+        <div class="sentence">
+            <span class="sentence-text">It's going to be</span>
+            <div id="answer-box" class="white-box">???</div>
+            <span class="sentence-text">.</span>
+        </div>
+
+        <div class="score">
+            <span>得分</span>
+            <span id="score-value">0</span>
+            <span style="font-size:2rem;">🌟</span>
+        </div>
+
+        <div class="options" id="options-container"></div>
+
+        <div id="feedback" class="feedback"></div>
+
+        <button id="next-btn" onclick="goToNextWeather()">
+            🌤️ 下一个天气 →
+        </button>
+
+        <div class="info">
+            👉 观察更真实的动态Canvas粒子动画<br>
+            晴天时会出现明亮的太阳 + 动态光线！
+        </div>
+    </div>
+
+    <script>
+        let canvas, ctx;
+        let particles = [];
+        let currentWeather = 'sunny';
+        let score = 0;
+        let audioCtx;
+        let currentOscillators = [];   // 新增：用于管理正在播放的音频
+        let frame = 0;
+        const weatherList = ['sunny', 'rainy', 'snowy', 'cloudy', 'stormy', 'windy'];
+        let isSpeaking = false;
+        let optionButtons = [];
+
+        const weatherEmojis = {
+            sunny: '☀️', rainy: '🌧️', snowy: '❄️',
+            cloudy: '☁️', stormy: '⛈️', windy: '🌬️'
+        };
+
+        // ==================== 音频初始化 ====================
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+        }
+
+        // ==================== 修复后的音效函数 ====================
+        function playCorrectSound() {
+            initAudio();
+
+            // 先停止之前的所有音效
+            currentOscillators.forEach(osc => {
+                try {
+                    osc.stop();
+                } catch(e) {}
+            });
+            currentOscillators = [];
+
+            const now = audioCtx.currentTime;
+
+            // 第一音（明亮上升）
+            const osc1 = audioCtx.createOscillator();
+            const gain1 = audioCtx.createGain();
+            osc1.type = 'sine';
+            osc1.frequency.setValueAtTime(659, now);   // Mi5
+            gain1.gain.setValueAtTime(0.65, now);
+            gain1.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+
+            osc1.connect(gain1).connect(audioCtx.destination);
+            osc1.start(now);
+            osc1.stop(now + 0.4);
+            currentOscillators.push(osc1);
+
+            // 第二音（更高、更欢快）
+            setTimeout(() => {
+                const osc2 = audioCtx.createOscillator();
+                const gain2 = audioCtx.createGain();
+                osc2.type = 'sine';
+                osc2.frequency.setValueAtTime(880, now + 0.12); // Sol5
+                gain2.gain.setValueAtTime(0.7, now + 0.12);
+                gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.55);
+
+                osc2.connect(gain2).connect(audioCtx.destination);
+                osc2.start(now + 0.12);
+                osc2.stop(now + 0.6);
+                currentOscillators.push(osc2);
+            }, 80);
+        }
+
+        // ==================== 其他函数保持不变（仅粘贴关键部分） ====================
+        function getSkyGradient(weather) {
+            const w = canvas.width;
+            const h = canvas.height;
+            const grad = ctx.createLinearGradient(0, 0, 0, h * 0.85);
+            
+            switch (weather) {
+                case 'sunny': grad.addColorStop(0, '#4FB0FF'); grad.addColorStop(0.55, '#A8D8FF'); grad.addColorStop(1, '#E8F4FF'); break;
+                case 'cloudy': grad.addColorStop(0, '#7A8EB7'); grad.addColorStop(0.65, '#B8C8E0'); grad.addColorStop(1, '#E0E8F0'); break;
+                case 'rainy': grad.addColorStop(0, '#3F5A7A'); grad.addColorStop(1, '#7A9AC0'); break;
+                case 'snowy': grad.addColorStop(0, '#A8D0FF'); grad.addColorStop(1, '#F0F8FF'); break;
+                case 'stormy': grad.addColorStop(0, '#2C3548'); grad.addColorStop(1, '#546A8A'); break;
+                case 'windy': grad.addColorStop(0, '#6FB8E0'); grad.addColorStop(1, '#B8E0F8'); break;
+            }
+            return grad;
+        }
+
+        function drawSun(ctx, w, h) {
+            const sunX = w * 0.78;
+            const sunY = h * 0.22;
+            const coreRadius = 68;
+            
+            ctx.shadowBlur = 120;
+            ctx.shadowColor = '#FFEE88';
+            ctx.fillStyle = 'rgba(255, 240, 120, 0.35)';
+            ctx.beginPath();
+            ctx.arc(sunX, sunY, coreRadius + 85, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.shadowBlur = 65;
+            ctx.shadowColor = '#FFEE55';
+            ctx.fillStyle = 'rgba(255, 235, 100, 0.6)';
+            ctx.beginPath();
+            ctx.arc(sunX, sunY, coreRadius + 35, 0, Math.PI * 2);
+            ctx.fill();
+
+            const sunGradient = ctx.createRadialGradient(sunX - 12, sunY - 12, 8, sunX, sunY, coreRadius + 5);
+            sunGradient.addColorStop(0, '#FFFFAA');
+            sunGradient.addColorStop(0.4, '#FFEE66');
+            sunGradient.addColorStop(1, '#FFCC22');
+            
+            ctx.shadowBlur = 40;
+            ctx.shadowColor = '#FFEE33';
+            ctx.fillStyle = sunGradient;
+            ctx.beginPath();
+            ctx.arc(sunX, sunY, coreRadius, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.shadowBlur = 0;
+            ctx.strokeStyle = '#FFEE88';
+            ctx.lineWidth = 11;
+            const time = frame * 0.008;
+            for (let i = 0; i < 16; i++) {
+                const angle = (i * Math.PI * 2 / 16) + time * 0.3;
+                const pulse = Math.sin(time * 3 + i) * 0.15 + 1;
+                const inner = coreRadius + 22;
+                const outer = coreRadius + 95 + pulse * 12;
+                
+                ctx.beginPath();
+                ctx.moveTo(sunX + Math.cos(angle) * inner, sunY + Math.sin(angle) * inner);
+                ctx.lineTo(sunX + Math.cos(angle) * outer, sunY + Math.sin(angle) * outer);
+                ctx.stroke();
+            }
+
+            ctx.shadowBlur = 25;
+            ctx.shadowColor = '#FFFFFF';
+            ctx.fillStyle = 'rgba(255,255,255,0.9)';
+            ctx.beginPath();
+            ctx.arc(sunX - 8, sunY - 8, 18, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        function drawRealisticCloud(ctx, x, y, size, opacity) {
+            ctx.globalAlpha = opacity * 0.95;
+            ctx.fillStyle = '#f0f0f0';
+            ctx.beginPath();
+            ctx.ellipse(x + 10, y + 15, size * 0.92, size * 0.55, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.globalAlpha = opacity;
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.ellipse(x, y, size, size * 0.65, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.ellipse(x - size*0.58, y - 12, size*0.75, size*0.58, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.ellipse(x + size*0.56, y - 16, size*0.68, size*0.62, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.globalAlpha = 1;
+        }
+
+        function drawLightning(ctx, w, h) {
+            const startX = 80 + Math.random() * (w - 160);
+            let x = startX, y = 20;
+            
+            ctx.shadowBlur = 45;
+            ctx.shadowColor = '#ffee99';
+            ctx.strokeStyle = '#ffeeaa';
+            ctx.lineWidth = 9;
+            
+            ctx.beginPath();
+            ctx.moveTo(x, y);
+            for (let i = 0; i < 10; i++) {
+                x += (Math.random() * 100) - 50;
+                y += (h / 10) * 0.95 + Math.random() * 35;
+                ctx.lineTo(x, y);
+                if (y > h * 0.82) break;
+            }
+            ctx.stroke();
+
+            ctx.shadowBlur = 18;
+            ctx.shadowColor = '#ffffee';
+            ctx.lineWidth = 3.5;
+            ctx.beginPath();
+            ctx.moveTo(startX, 20);
+            x = startX; y = 20;
+            for (let i = 0; i < 8; i++) {
+                x += (Math.random() * 90) - 45;
+                y += (h / 10) * 0.9 + Math.random() * 30;
+                ctx.lineTo(x, y);
+            }
+            ctx.stroke();
+            ctx.shadowBlur = 0;
+        }
+
+        function initParticles(weather) {
+            particles = [];
+            const w = canvas.width;
+            const h = canvas.height;
+
+            switch (weather) {
+                case 'sunny':
+                case 'cloudy':
+                case 'windy':
+                    const count = weather === 'sunny' ? 9 : weather === 'windy' ? 14 : 19;
+                    for (let i = 0; i < count; i++) {
+                        particles.push({
+                            type: 'cloud',
+                            x: Math.random() * w,
+                            y: 85 + Math.random() * (h * 0.36),
+                            vx: weather === 'sunny' ? 0.35 + Math.random() * 0.65 : 
+                                weather === 'windy' ? 4.5 + Math.random() * 5 : 1.05 + Math.random() * 1.25,
+                            size: 70 + Math.random() * 58,
+                            opacity: weather === 'sunny' ? 0.9 : 0.95,
+                            sway: Math.random() * Math.PI * 2
+                        });
+                    }
+                    break;
+
+                case 'rainy':
+                    for (let i = 0; i < 360; i++) {
+                        particles.push({
+                            type: 'rain',
+                            x: Math.random() * w,
+                            y: Math.random() * h,
+                            vx: -2.5 + Math.random() * 4,
+                            vy: 26 + Math.random() * 22,
+                            length: 22 + Math.random() * 16,
+                            thickness: 1.6 + Math.random() * 2.4,
+                            color: '#a0c8ff'
+                        });
+                    }
+                    break;
+
+                case 'snowy':
+                    for (let i = 0; i < 340; i++) {
+                        particles.push({
+                            type: 'snow',
+                            x: Math.random() * w,
+                            y: Math.random() * h,
+                            vx: -2.2 + Math.random() * 4.2,
+                            vy: 2.8 + Math.random() * 4.2,
+                            size: Math.random() < 0.22 ? 7.5 : (2.8 + Math.random() * 5.2),
+                            sway: Math.random() * Math.PI * 2,
+                            rotSpeed: (Math.random() - 0.5) * 0.18
+                        });
+                    }
+                    break;
+
+                case 'stormy':
+                    for (let i = 0; i < 180; i++) {   // 减少粒子避免卡顿
+                        particles.push({
+                            type: 'rain',
+                            x: Math.random() * w,
+                            y: Math.random() * h,
+                            vx: -6 + Math.random() * 9,
+                            vy: 32 + Math.random() * 26,
+                            length: 28 + Math.random() * 22,
+                            thickness: 2.8 + Math.random() * 3.2,
+                            color: '#d0e0ff'
+                        });
+                    }
+                    break;
+
+                case 'windy':
+                    for (let i = 0; i < 170; i++) {
+                        particles.push({
+                            type: 'wind',
+                            x: Math.random() * w,
+                            y: Math.random() * h,
+                            vx: 26 + Math.random() * 22,
+                            vy: -7 + Math.random() * 13,
+                            length: 48 + Math.random() * 42,
+                            color: 'rgba(230,245,255,0.8)'
+                        });
+                    }
+                    break;
+            }
+        }
+
+        function animate() {
+            const w = canvas.width;
+            const h = canvas.height;
+            frame++;
+
+            ctx.fillStyle = getSkyGradient(currentWeather);
+            ctx.fillRect(0, 0, w, h);
+
+            if (currentWeather === 'sunny') {
+                drawSun(ctx, w, h);
+            }
+
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+
+                if (p.type === 'cloud') {
+                    p.x += p.vx;
+                    p.sway += 0.0085;
+                    if (p.x > w + 480) p.x = -480;
+                    const swayY = Math.sin(p.sway) * 7;
+                    drawRealisticCloud(ctx, p.x, p.y + swayY, p.size, p.opacity);
+
+                } else if (p.type === 'rain') {
+                    p.x += p.vx;
+                    p.y += p.vy;
+                    if (p.y > h) { p.y = -50; p.x = Math.random() * w; }
+                    ctx.strokeStyle = p.color;
+                    ctx.lineWidth = p.thickness;
+                    ctx.beginPath();
+                    ctx.moveTo(p.x, p.y);
+                    ctx.lineTo(p.x + p.vx * 0.65, p.y + p.length);
+                    ctx.stroke();
+
+                } else if (p.type === 'snow') {
+                    p.x += p.vx + Math.sin(p.sway) * 2.8;
+                    p.y += p.vy;
+                    p.sway += 0.045;
+                    if (p.y > h) { p.y = -30; p.x = Math.random() * w; }
+                    ctx.fillStyle = '#fff';
+                    ctx.save();
+                    ctx.translate(p.x, p.y);
+                    ctx.rotate(p.sway * p.rotSpeed);
+                    ctx.beginPath();
+                    ctx.arc(0, 0, p.size, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.restore();
+
+                } else if (p.type === 'wind') {
+                    p.x += p.vx;
+                    p.y += p.vy;
+                    if (p.x > w + 280) { p.x = -280; p.y = Math.random() * h; }
+                    ctx.strokeStyle = p.color;
+                    ctx.lineWidth = 5.2;
+                    ctx.beginPath();
+                    ctx.moveTo(p.x, p.y);
+                    ctx.quadraticCurveTo(p.x - p.length*0.4, p.y + p.vy*0.8, p.x - p.length, p.y + p.vy*1.4);
+                    ctx.stroke();
+                }
+            }
+
+            if (currentWeather === 'stormy' && Math.random() < 0.018) {
+                drawLightning(ctx, w, h);
+                if (Math.random() < 0.4) {
+                    ctx.fillStyle = 'rgba(8,15,32,0.35)';
+                    ctx.fillRect(0, 0, w, h);
+                }
+            }
+
+            requestAnimationFrame(animate);
+        }
+
+        function speakSentence(word) {
+            if (isSpeaking) return;
+            isSpeaking = true;
+            const utterance = new SpeechSynthesisUtterance(`It's going to be ${word}.`);
+            utterance.lang = 'en-US';
+            utterance.rate = 0.93;
+            utterance.pitch = 1.05;
+            speechSynthesis.speak(utterance);
+            utterance.onend = () => isSpeaking = false;
+        }
+
+        function nextWeather() {
+            let newWeather;
+            do {
+                newWeather = weatherList[Math.floor(Math.random() * weatherList.length)];
+            } while (newWeather === currentWeather);
+
+            currentWeather = newWeather;
+            initParticles(currentWeather);
+
+            const box = document.getElementById('answer-box');
+            box.classList.remove('correct');
+            box.textContent = '???';
+
+            optionButtons.forEach(btn => btn.disabled = false);
+        }
+
+        window.goToNextWeather = function () {
+            document.getElementById('next-btn').style.display = 'none';
+            document.getElementById('feedback').style.opacity = '0';
+            nextWeather();
+        };
+
+        function selectWord(word) {
+            const box = document.getElementById('answer-box');
+            const feedback = document.getElementById('feedback');
+            const nextBtn = document.getElementById('next-btn');
+
+            box.textContent = word;
+
+            if (word === currentWeather) {
+                box.classList.add('correct');
+                playCorrectSound();           // 使用修复后的音效
+                score++;
+                document.getElementById('score-value').textContent = score;
+
+                feedback.innerHTML = `✅ 太棒了！`;
+                feedback.style.background = '#4caf50';
+                feedback.style.color = '#fff';
+                feedback.style.opacity = '1';
+
+                setTimeout(() => speakSentence(word), 350);
+
+                optionButtons.forEach(btn => btn.disabled = true);
+                nextBtn.style.display = 'block';
+            } else {
+                box.classList.add('wrong');
+                feedback.innerHTML = `😕 再试一次！`;
+                feedback.style.background = '#f44336';
+                feedback.style.color = '#fff';
+                feedback.style.opacity = '1';
+
+                setTimeout(() => {
+                    box.classList.remove('wrong');
+                    box.textContent = '???';
+                    feedback.style.opacity = '0';
+                }, 900);
+            }
+        }
+
+        function createOptionButtons() {
+            const container = document.getElementById('options-container');
+            container.innerHTML = '';
+            optionButtons = [];
+
+            weatherList.forEach(word => {
+                const btn = document.createElement('button');
+                btn.className = 'option-btn';
+                btn.innerHTML = `${weatherEmojis[word]} ${word}`;
+                btn.onclick = () => selectWord(word);
+                container.appendChild(btn);
+                optionButtons.push(btn);
+            });
+        }
+
+        function initCanvas() {
+            canvas = document.getElementById('canvas');
+            ctx = canvas.getContext('2d');
+
+            function resize() {
+                canvas.width = window.innerWidth;
+                canvas.height = window.innerHeight;
+            }
+            window.addEventListener('resize', resize);
+            resize();
+
+            currentWeather = weatherList[Math.floor(Math.random() * weatherList.length)];
+            initParticles(currentWeather);
+            animate();
+        }
+
+        window.onload = function () {
+            initCanvas();
+            createOptionButtons();
+            speechSynthesis.getVoices();
+            console.log('%c✅ 声音问题已修复！现在音效只会播放一次且清晰', 'color:#4caf50; font-size:15px;');
+        };
+    </script>
+</body>
+</html>
